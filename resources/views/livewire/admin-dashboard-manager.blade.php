@@ -166,15 +166,17 @@
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                     @foreach($staffList as $st)
                         <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 text-center relative overflow-hidden group">
-                            <span class="absolute top-4 left-4 w-4 h-4 rounded-full shadow-inner" style="background-color: {{ $st->color }}"></span>
-                            
-                            <div class="absolute top-4 right-4 flex gap-2">
-                                <button wire:click="manageAvailability({{ $st->id }})" class="px-2 py-1 bg-amber-500 text-zinc-950 font-bold rounded hover:brightness-110 text-xs transition-all">📅 Schedule</button>
-                                <button wire:click="editStaff({{ $st->id }})" class="px-2 py-1 bg-zinc-800 text-zinc-300 rounded hover:bg-zinc-700 text-xs transition-all">Edit</button>
-                                <button wire:click="deleteStaff({{ $st->id }})" class="px-2 py-1 bg-red-950/20 text-red-400 border border-red-900/30 rounded hover:bg-red-900 hover:text-white text-xs transition-all" onclick="return confirm('Delete therapist and their associated user account?')">Delete</button>
+                            <!-- Header actions row -->
+                            <div class="flex items-center justify-between mb-4">
+                                <span class="w-4 h-4 rounded-full shadow-inner" style="background-color: {{ $st->color }}"></span>
+                                <div class="flex gap-1.5">
+                                    <button wire:click="manageAvailability({{ $st->id }})" class="px-2 py-1 bg-amber-500 text-zinc-950 font-bold rounded hover:brightness-110 text-[10px] transition-all">📅 Schedule</button>
+                                    <button wire:click="editStaff({{ $st->id }})" class="px-2 py-1 bg-zinc-800 text-zinc-300 rounded hover:bg-zinc-700 text-[10px] transition-all">Edit</button>
+                                    <button wire:click="deleteStaff({{ $st->id }})" class="px-2 py-1 bg-red-950/20 text-red-400 border border-red-900/30 rounded hover:bg-red-900 hover:text-white text-[10px] transition-all" onclick="return confirm('Delete therapist and their associated user account?')">Delete</button>
+                                </div>
                             </div>
 
-                            <div class="w-16 h-16 mx-auto rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center text-xl font-bold mb-4 mt-2" style="color: {{ $st->color }}">
+                            <div class="w-16 h-16 mx-auto rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center text-xl font-bold mb-4" style="color: {{ $st->color }}">
                                 {{ substr($st->name, 0, 1) }}
                             </div>
 
