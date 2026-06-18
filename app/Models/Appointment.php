@@ -13,7 +13,8 @@ class Appointment extends Model
         'starts_at','ends_at','status','price','discount','total',
         'customer_notes','staff_notes','cancellation_reason',
         'cancelled_by','cancelled_at','confirmed_at','rescheduled_from',
-        'reminder_24h_sent','reminder_1h_sent','followup_sent'
+        'reminder_24h_sent','reminder_1h_sent','followup_sent',
+        'payment_status','payment_gateway','payment_transaction_id','payment_amount'
     ];
 
     protected $casts = [

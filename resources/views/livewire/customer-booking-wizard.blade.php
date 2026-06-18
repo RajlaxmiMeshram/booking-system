@@ -9,17 +9,18 @@
         </div>
 
         <!-- Progress Tracker -->
-        @if($currentStep < 6)
+        @if($currentStep < 7)
             <div class="mb-10">
                 <div class="flex items-center justify-between text-xs font-semibold tracking-wider text-zinc-500 uppercase mb-4">
                     <span class="{{ $currentStep >= 1 ? 'text-amber-400' : '' }}">1. Branch</span>
                     <span class="{{ $currentStep >= 2 ? 'text-amber-400' : '' }}">2. Treatment</span>
                     <span class="{{ $currentStep >= 3 ? 'text-amber-400' : '' }}">3. Therapist</span>
                     <span class="{{ $currentStep >= 4 ? 'text-amber-400' : '' }}">4. Schedule</span>
-                    <span class="{{ $currentStep >= 5 ? 'text-amber-400' : '' }}">5. Confirm</span>
+                    <span class="{{ $currentStep >= 5 ? 'text-amber-400' : '' }}">5. Details</span>
+                    <span class="{{ $currentStep >= 6 ? 'text-amber-400' : '' }}">6. Payment</span>
                 </div>
                 <div class="w-full bg-zinc-800 rounded-full h-1.5 overflow-hidden">
-                    <div class="bg-gradient-to-r from-amber-500 to-yellow-300 h-1.5 rounded-full transition-all duration-500" style="width: {{ (($currentStep - 1) / 4) * 100 }}%"></div>
+                    <div class="bg-gradient-to-r from-amber-500 to-yellow-300 h-1.5 rounded-full transition-all duration-500" style="width: {{ (($currentStep - 1) / 5) * 100 }}%"></div>
                 </div>
             </div>
         @endif
@@ -262,15 +263,100 @@
 
                         <div class="pt-6">
                             <button type="submit" class="w-full py-4 bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-400 text-zinc-950 font-black rounded-xl text-center uppercase tracking-widest hover:brightness-110 active:scale-[0.99] transition-all shadow-lg shadow-amber-500/10">
-                                Confirm & Book Appointment
+                                {{ $gatewayMode === 'off' ? 'Confirm & Book Appointment' : 'Proceed to Payment' }}
                             </button>
                         </div>
                     </form>
                 </div>
             @endif
 
-            <!-- STEP 6: BOOKING COMPLETE / CONFIRMATION SCREEN -->
+            <!-- STEP 6: SECURE PAYMENT & CHECKOUT -->
             @if($currentStep === 6)
+                <div>
+                    <div class="flex items-center justify-between mb-6">
+                        <button wire:click="goToStep(5)" class="text-zinc-400 hover:text-zinc-200 text-sm flex items-center gap-2">
+                            ← Back to Details
+                        </button>
+                        <h2 class="text-2xl font-bold text-zinc-100 flex items-center gap-3">
+                            💳 Secure Payment
+                        </h2>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+                        <!-- Summary Card -->
+                        <div class="bg-zinc-950/60 border border-zinc-800/80 rounded-2xl p-6 space-y-4">
+                            <h3 class="text-sm font-bold text-zinc-400 uppercase tracking-widest">Booking Review</h3>
+                            <div class="space-y-3 text-sm">
+                                <div class="flex justify-between border-b border-zinc-900 pb-2">
+                                    <span class="text-zinc-500">Treatment</span>
+                                    <span class="text-zinc-200 font-bold">{{ \App\Models\Service::find($selectedServiceId)->name }}</span>
+                                </div>
+                                <div class="flex justify-between border-b border-zinc-900 pb-2">
+                                    <span class="text-zinc-500">Duration</span>
+                                    <span class="text-zinc-200">{{ \App\Models\Service::find($selectedServiceId)->duration }} mins</span>
+                                </div>
+                                <div class="flex justify-between border-b border-zinc-900 pb-2">
+                                    <span class="text-zinc-500">Therapist</span>
+                                    <span class="text-zinc-200 font-bold">{{ $selectedStaffId === 'any' ? 'Any Therapist' : \App\Models\Staff::find($selectedStaffId)->name }}</span>
+                                </div>
+                                <div class="flex justify-between border-b border-zinc-900 pb-2">
+                                    <span class="text-zinc-500">Date & Time</span>
+                                    <span class="text-zinc-200 font-bold">{{ \Carbon\Carbon::parse($selectedDate)->format('D, d M Y') }} at {{ \Carbon\Carbon::parse($selectedDate . ' ' . $selectedTime)->format('g:i A') }}</span>
+                                </div>
+                                <div class="flex justify-between pt-2 text-lg font-black text-amber-400">
+                                    <span>Total Price</span>
+                                    <span>{{ config('services.general.currency_symbol', '₹') }}{{ number_format(\App\Models\Service::find($selectedServiceId)->price, 2) }}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Select Gateway Card -->
+                        <div class="space-y-6">
+                            @if(in_array($gatewayMode, ['stripe', 'razorpay', 'both']))
+                                <h3 class="text-sm font-bold text-zinc-400 uppercase tracking-widest">Select Payment Method</h3>
+                                <div class="grid grid-cols-2 gap-4">
+                                    @if(in_array($gatewayMode, ['stripe', 'both']))
+                                        <button type="button" wire:click="selectPaymentGateway('stripe')" class="p-4 rounded-2xl border flex flex-col items-center justify-center gap-2 transition-all {{ $selectedGateway === 'stripe' ? 'bg-amber-500/10 border-amber-500 text-amber-400 font-bold' : 'bg-zinc-950/40 border-zinc-800 text-zinc-400 hover:bg-zinc-900' }}">
+                                            <span class="text-2xl">💳</span>
+                                            <span>Stripe</span>
+                                        </button>
+                                    @endif
+
+                                    @if(in_array($gatewayMode, ['razorpay', 'both']))
+                                        <button type="button" wire:click="selectPaymentGateway('razorpay')" class="p-4 rounded-2xl border flex flex-col items-center justify-center gap-2 transition-all {{ $selectedGateway === 'razorpay' ? 'bg-amber-500/10 border-amber-500 text-amber-400 font-bold' : 'bg-zinc-950/40 border-zinc-800 text-zinc-400 hover:bg-zinc-900' }}">
+                                            <span class="text-2xl">📱</span>
+                                            <span>Razorpay</span>
+                                        </button>
+                                    @endif
+                                </div>
+                            @endif
+
+                            <!-- Stripe Form Mount Container -->
+                            <div id="stripe-payment-form" class="hidden space-y-4 p-5 bg-zinc-950/60 border border-zinc-800 rounded-2xl">
+                                <h4 class="text-xs font-bold text-zinc-400 uppercase tracking-wider">Card Details</h4>
+                                <div id="stripe-card-element" class="p-3 bg-zinc-950 border border-zinc-800 rounded-xl"></div>
+                                <div id="stripe-errors" class="text-xs text-red-400"></div>
+                                <button type="button" onclick="submitStripePayment()" id="stripe-submit-button" class="w-full py-3.5 bg-gradient-to-r from-amber-500 to-yellow-400 text-zinc-950 font-black rounded-xl text-center uppercase tracking-widest text-sm hover:brightness-105 active:scale-[0.99] transition-all">
+                                    Pay Now
+                                </button>
+                            </div>
+
+                            <!-- Razorpay Trigger -->
+                            @if($selectedGateway === 'razorpay')
+                                <div class="p-5 bg-zinc-950/60 border border-zinc-800 rounded-2xl text-center">
+                                    <p class="text-sm text-zinc-400 mb-4">Complete your payment securely with UPI, Cards, Netbanking or Wallets via Razorpay.</p>
+                                    <button type="button" wire:click="selectPaymentGateway('razorpay')" class="w-full py-3.5 bg-gradient-to-r from-amber-500 to-yellow-400 text-zinc-950 font-black rounded-xl text-center uppercase tracking-widest text-sm hover:brightness-105 active:scale-[0.99] transition-all">
+                                        Pay via Razorpay
+                                    </button>
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+            @endif
+
+            <!-- STEP 7: BOOKING COMPLETE / CONFIRMATION SCREEN -->
+            @if($currentStep === 7)
                 <div class="text-center py-10">
                     <div class="w-20 h-20 bg-green-500/20 text-green-400 rounded-full border border-green-500/40 flex items-center justify-center text-4xl mx-auto mb-6 animate-bounce">
                         ✓
@@ -309,12 +395,131 @@
                         <a href="/booking" class="px-6 py-3 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 font-semibold rounded-xl text-sm transition-all shadow">
                             Book Another Service
                         </a>
+                        {{-- 
                         <a href="{{ route('admin.appointments.index') }}" class="px-6 py-3 bg-gradient-to-r from-amber-500 to-amber-400 text-zinc-950 font-bold rounded-xl text-sm transition-all shadow hover:brightness-105">
                             Go to Admin Dashboard
                         </a>
+                        --}}
                     </div>
                 </div>
             @endif
         </div>
     </div>
+
+    <!-- Scripts for Payment Gateways -->
+    <script src="https://js.stripe.com/v3/"></script>
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+
+    <script>
+        document.addEventListener('livewire:init', () => {
+            let stripeInstance = null;
+            let stripeElements = null;
+            let cardElement = null;
+
+            Livewire.on('initiate-stripe', (data) => {
+                const clientSecret = data[0].clientSecret;
+                const publishableKey = data[0].publishableKey;
+                
+                if (!stripeInstance) {
+                    stripeInstance = Stripe(publishableKey);
+                }
+                
+                stripeElements = stripeInstance.elements();
+                
+                // Create Card Element
+                cardElement = stripeElements.create('card', {
+                    style: {
+                        base: {
+                            color: '#f4f4f5',
+                            fontFamily: '"Outfit", sans-serif',
+                            fontSmoothing: 'antialiased',
+                            fontSize: '16px',
+                            '::placeholder': {
+                                color: '#71717a'
+                            }
+                        },
+                        invalid: {
+                            color: '#f87171',
+                            iconColor: '#f87171'
+                        }
+                    }
+                });
+                
+                // Mount Card Element
+                const mountContainer = document.getElementById('stripe-card-element');
+                if (mountContainer) {
+                    mountContainer.innerHTML = '';
+                    cardElement.mount('#stripe-card-element');
+                }
+                
+                document.getElementById('stripe-payment-form').classList.remove('hidden');
+            });
+
+            window.submitStripePayment = async function() {
+                const btn = document.getElementById('stripe-submit-button');
+                const errDiv = document.getElementById('stripe-errors');
+                if (!btn) return;
+
+                btn.disabled = true;
+                btn.innerText = 'Processing...';
+                errDiv.innerText = '';
+
+                try {
+                    const clientSecret = @this.stripeClientSecret;
+                    const { paymentIntent, error } = await stripeInstance.confirmCardPayment(
+                        clientSecret,
+                        {
+                            payment_method: {
+                                card: cardElement,
+                                billing_details: {
+                                    name: @this.firstName + ' ' + @this.lastName,
+                                    email: @this.email,
+                                    phone: @this.phone
+                                }
+                            }
+                        }
+                    );
+
+                    if (error) {
+                        errDiv.innerText = error.message;
+                        btn.disabled = false;
+                        btn.innerText = 'Pay Now';
+                    } else if (paymentIntent.status === 'succeeded') {
+                        @this.verifyPayment('stripe', { paymentIntentId: paymentIntent.id });
+                    }
+                } catch (e) {
+                    errDiv.innerText = 'An unexpected error occurred: ' + e.message;
+                    btn.disabled = false;
+                    btn.innerText = 'Pay Now';
+                }
+            };
+
+            Livewire.on('initiate-razorpay', (data) => {
+                const options = {
+                    key: data[0].keyId,
+                    amount: data[0].amount,
+                    currency: data[0].currency,
+                    name: data[0].name,
+                    description: data[0].description,
+                    order_id: data[0].orderId,
+                    handler: function (response) {
+                        @this.verifyPayment('razorpay', {
+                            razorpay_payment_id: response.razorpay_payment_id,
+                            razorpay_order_id: response.razorpay_order_id,
+                            razorpay_signature: response.razorpay_signature
+                        });
+                    },
+                    prefill: data[0].prefill,
+                    theme: {
+                        color: "#f59e0b"
+                    }
+                };
+                const rzp = new Razorpay(options);
+                rzp.on('payment.failed', function (response){
+                    alert('Payment failed: ' + response.error.description);
+                });
+                rzp.open();
+            });
+        });
+    </script>
 </div>

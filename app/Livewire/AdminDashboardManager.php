@@ -77,6 +77,13 @@ class AdminDashboardManager extends Component
     public $mailFromAddress;
     public $mailFromName;
 
+    // --- Payment Config Properties ---
+    public $stripeKey;
+    public $stripeSecret;
+    public $razorpayKey;
+    public $razorpaySecret;
+    public $gatewayMode;
+
     // --- Settings Template Properties ---
     public $selectedTemplateName;
     public $templateValue;
@@ -114,6 +121,13 @@ class AdminDashboardManager extends Component
         $this->mailEncryption = $this->getSettingValue('mail_config', 'encryption', config('mail.mailers.smtp.encryption', 'tls'));
         $this->mailFromAddress = $this->getSettingValue('mail_config', 'from_address', config('mail.from.address', ''));
         $this->mailFromName = $this->getSettingValue('mail_config', 'from_name', config('mail.from.name', ''));
+
+        // Payment Gateway Settings
+        $this->stripeKey = $this->getSettingValue('payment_config', 'stripe_key', config('services.stripe.key', ''));
+        $this->stripeSecret = $this->getSettingValue('payment_config', 'stripe_secret', config('services.stripe.secret', ''));
+        $this->razorpayKey = $this->getSettingValue('payment_config', 'razorpay_key', config('services.razorpay.key', ''));
+        $this->razorpaySecret = $this->getSettingValue('payment_config', 'razorpay_secret', config('services.razorpay.secret', ''));
+        $this->gatewayMode = $this->getSettingValue('payment_config', 'gateway_mode', 'both');
     }
 
     private function getSettingValue($group, $name, $default = '')
@@ -178,6 +192,17 @@ class AdminDashboardManager extends Component
         $this->saveSetting('mail_config', 'from_name', $this->mailFromName);
 
         session()->flash('mail_settings_saved', 'Mail SMTP settings updated successfully!');
+    }
+
+    public function savePaymentSettings()
+    {
+        $this->saveSetting('payment_config', 'stripe_key', $this->stripeKey);
+        $this->saveSetting('payment_config', 'stripe_secret', $this->stripeSecret);
+        $this->saveSetting('payment_config', 'razorpay_key', $this->razorpayKey);
+        $this->saveSetting('payment_config', 'razorpay_secret', $this->razorpaySecret);
+        $this->saveSetting('payment_config', 'gateway_mode', $this->gatewayMode);
+
+        session()->flash('payment_settings_saved', 'Payment gateway settings updated successfully!');
     }
 
     public function changeTab($tab)

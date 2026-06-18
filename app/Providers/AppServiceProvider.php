@@ -81,6 +81,19 @@ class AppServiceProvider extends ServiceProvider
                         config(["services.thirdparty.{$setting->name}" => $val]);
                     }
                 }
+
+                // Load Payment Gateway settings
+                $paymentSettings = \App\Models\Setting::where('group', 'payment_config')->get();
+                foreach ($paymentSettings as $setting) {
+                    $val = data_get($setting->payload, 'value');
+                    if ($val !== null) {
+                        if ($setting->name === 'stripe_key') config(['services.stripe.key' => $val]);
+                        if ($setting->name === 'stripe_secret') config(['services.stripe.secret' => $val]);
+                        if ($setting->name === 'razorpay_key') config(['services.razorpay.key' => $val]);
+                        if ($setting->name === 'razorpay_secret') config(['services.razorpay.secret' => $val]);
+                        if ($setting->name === 'gateway_mode') config(['services.payment.mode' => $val]);
+                    }
+                }
             }
         } catch (\Exception $e) {
             // Table doesn't exist yet during migrations, ignore

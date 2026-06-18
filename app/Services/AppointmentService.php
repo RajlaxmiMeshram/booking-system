@@ -106,7 +106,46 @@ class AppointmentService
             'cancelled_at' => now(),
         ]);
 
+        if ($appointment->payment_status === 'paid' && $appointment->payment_amount > 0) {
+            $this->processRefund($appointment);
+        }
+
         SendWhatsAppMessage::dispatch($appointment, 'cancellation');
+    }
+
+    protected function processRefund(Appointment $appointment): void
+    {
+        try {
+            if ($appointment->payment_gateway === 'stripe') {
+                \Stripe\Stripe::setApiKey(config('services.stripe.secret'));
+                \Stripe\Refund::create([
+                    'payment_intent' => $appointment->payment_transaction_id,
+                ]);
+                
+                $appointment->update([
+                    'payment_status' => 'refunded'
+                ]);
+            } elseif ($appointment->payment_gateway === 'razorpay') {
+                $api = new \Razorpay\Api\Api(
+                    config('services.razorpay.key'),
+                    config('services.razorpay.secret')
+                );
+                $api->refund->create([
+                    'payment_id' => $appointment->payment_transaction_id,
+                    'amount' => intval($appointment->payment_amount * 100),
+                ]);
+
+                $appointment->update([
+                    'payment_status' => 'refunded'
+                ]);
+            }
+        } catch (\Exception $e) {
+            logger()->error('Refund failed for appointment ' . $appointment->id . ': ' . $e->getMessage());
+            $appointment->update([
+                'payment_status' => 'refund_failed'
+            ]);
+            throw new \Exception('Payment refund failed: ' . $e->getMessage());
+        }
     }
 
     public function getCalendarEvents(Branch $branch, Carbon $start, Carbon $end): array

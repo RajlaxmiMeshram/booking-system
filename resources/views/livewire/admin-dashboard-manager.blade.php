@@ -412,6 +412,62 @@
                         </form>
                     </div>
 
+                    <!-- Payment Gateways Configuration Card -->
+                    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
+                        <h3 class="text-sm font-bold text-zinc-200 uppercase tracking-wider mb-4 flex items-center gap-2">
+                            <span>💳</span> Stripe & Razorpay Gateway Configuration
+                        </h3>
+                        <form wire:submit.prevent="savePaymentSettings" class="space-y-4">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <!-- Stripe -->
+                                <div class="space-y-4 border-r border-zinc-800/40 pr-0 md:pr-6">
+                                    <h4 class="text-xs font-bold text-amber-500 uppercase tracking-wider">Stripe Setup (Test Environment)</h4>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-2">Stripe Publishable Key</label>
+                                        <input type="text" wire:model="stripeKey" class="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2.5 text-zinc-200 text-xs focus:outline-none" placeholder="pk_test_...">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-2">Stripe Secret Key</label>
+                                        <input type="password" wire:model="stripeSecret" class="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2.5 text-zinc-200 text-xs focus:outline-none" placeholder="sk_test_...">
+                                    </div>
+                                </div>
+
+                                <!-- Razorpay -->
+                                <div class="space-y-4">
+                                    <h4 class="text-xs font-bold text-amber-500 uppercase tracking-wider">Razorpay Setup (Test Environment)</h4>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-2">Razorpay Key ID</label>
+                                        <input type="text" wire:model="razorpayKey" class="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2.5 text-zinc-200 text-xs focus:outline-none" placeholder="rzp_test_...">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-2">Razorpay Key Secret</label>
+                                        <input type="password" wire:model="razorpaySecret" class="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2.5 text-zinc-200 text-xs focus:outline-none" placeholder="jXHW...">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="pt-4 border-t border-zinc-800 flex items-center justify-between gap-4 flex-wrap">
+                                <div>
+                                    <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-2">Active Payment Gateway Mode</label>
+                                    <select wire:model="gatewayMode" class="bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2.5 text-zinc-200 text-xs focus:outline-none">
+                                        <option value="both">Enable Both Stripe & Razorpay</option>
+                                        <option value="stripe">Stripe Only</option>
+                                        <option value="razorpay">Razorpay Only</option>
+                                        <option value="off">Disable Payments (Cash/Offline)</option>
+                                    </select>
+                                </div>
+
+                                @if (session()->has('payment_settings_saved'))
+                                    <div class="p-3 bg-green-950/20 border border-green-900/30 text-green-400 text-xs rounded-lg">
+                                        {{ session('payment_settings_saved') }}
+                                    </div>
+                                @endif
+
+                                <button type="submit" class="px-5 py-2.5 bg-amber-500 text-zinc-950 font-black rounded-xl text-xs uppercase tracking-wider hover:brightness-105 transition-all">Save Payment Configuration</button>
+                            </div>
+                        </form>
+                    </div>
+
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
                         <!-- Template List -->
                         <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 space-y-2">

@@ -35,9 +35,25 @@ class CustomerBookingWizard extends Component
     // Error messages
     public $errorMessage = '';
 
+    // Checkout & Payment properties
+    public $tempCustomerId = null;
+    public $tempStaffId = null;
+    public $tempStartsAt = null;
+    
+    public $gatewayMode = 'off';
+    public $selectedGateway = '';
+    public $stripeClientSecret = null;
+    public $razorpayOrderId = null;
+    
+    public $stripePublishableKey = '';
+    public $razorpayKeyId = '';
+
     public function mount()
     {
         $this->selectedDate = today()->toDateString();
+        $this->gatewayMode = config('services.payment.mode', 'off');
+        $this->stripePublishableKey = config('services.stripe.key', '');
+        $this->razorpayKeyId = config('services.razorpay.key', '');
     }
 
     public function selectBranch($branchId)
@@ -149,6 +165,7 @@ class CustomerBookingWizard extends Component
                     'marketing_consent' => $this->marketingConsent,
                 ]);
             }
+            $this->tempCustomerId = $customer->id;
 
             // Book slot
             $startsAt = Carbon::parse($this->selectedDate . ' ' . $this->selectedTime);
@@ -175,20 +192,158 @@ class CustomerBookingWizard extends Component
                 }
                 $staffId = $assigned->id;
             }
+            $this->tempStaffId = $staffId;
+            $this->tempStartsAt = $startsAt->toDateTimeString();
 
-            $bookingService = app(AppointmentService::class);
-            $bookingService->book([
-                'branch_id' => $this->selectedBranchId,
-                'customer_id' => $customer->id,
-                'staff_id' => $staffId,
-                'service_id' => $this->selectedServiceId,
-                'starts_at' => $startsAt->toDateTimeString(),
-                'customer_notes' => $this->customerNotes,
-            ]);
-
-            $this->currentStep = 6;
+            if ($this->gatewayMode === 'off') {
+                $bookingService = app(AppointmentService::class);
+                $bookingService->book([
+                    'branch_id' => $this->selectedBranchId,
+                    'customer_id' => $this->tempCustomerId,
+                    'staff_id' => $this->tempStaffId,
+                    'service_id' => $this->selectedServiceId,
+                    'starts_at' => $this->tempStartsAt,
+                    'customer_notes' => $this->customerNotes,
+                    'payment_status' => 'pending',
+                ]);
+                $this->currentStep = 7;
+            } else {
+                $this->currentStep = 6;
+                // Pre-select gateway if only one is enabled
+                if ($this->gatewayMode === 'stripe') {
+                    $this->selectPaymentGateway('stripe');
+                } elseif ($this->gatewayMode === 'razorpay') {
+                    $this->selectPaymentGateway('razorpay');
+                }
+            }
         } catch (\Exception $e) {
             $this->errorMessage = $e->getMessage();
+        }
+    }
+
+    public function selectPaymentGateway($gateway)
+    {
+        $this->selectedGateway = $gateway;
+        $this->errorMessage = '';
+        
+        $service = Service::find($this->selectedServiceId);
+        $amount = $service->price;
+
+        if ($gateway === 'stripe') {
+            try {
+                \Stripe\Stripe::setApiKey(config('services.stripe.secret'));
+                $intent = \Stripe\PaymentIntent::create([
+                    'amount' => intval($amount * 100),
+                    'currency' => 'inr',
+                    'metadata' => [
+                        'customer_first_name' => $this->firstName,
+                        'customer_last_name' => $this->lastName,
+                        'customer_phone' => $this->phone,
+                        'service_id' => $this->selectedServiceId,
+                        'staff_id' => $this->tempStaffId,
+                    ],
+                ]);
+                $this->stripeClientSecret = $intent->client_secret;
+                $this->dispatch('initiate-stripe', [
+                    'clientSecret' => $this->stripeClientSecret,
+                    'publishableKey' => $this->stripePublishableKey,
+                ]);
+            } catch (\Exception $e) {
+                $this->errorMessage = 'Stripe initialization failed: ' . $e->getMessage();
+            }
+        } elseif ($gateway === 'razorpay') {
+            try {
+                $api = new \Razorpay\Api\Api(
+                    config('services.razorpay.key'),
+                    config('services.razorpay.secret')
+                );
+                
+                $order = $api->order->create([
+                    'receipt' => 'rcpt_' . uniqid(),
+                    'amount' => intval($amount * 100),
+                    'currency' => 'INR',
+                ]);
+                $this->razorpayOrderId = $order['id'];
+                $this->dispatch('initiate-razorpay', [
+                    'orderId' => $this->razorpayOrderId,
+                    'keyId' => $this->razorpayKeyId,
+                    'amount' => intval($amount * 100),
+                    'currency' => 'INR',
+                    'name' => config('app.name', 'Aura Luxury Spa'),
+                    'description' => $service->name,
+                    'prefill' => [
+                        'name' => $this->firstName . ' ' . $this->lastName,
+                        'email' => $this->email,
+                        'contact' => $this->phone,
+                    ],
+                ]);
+            } catch (\Exception $e) {
+                $this->errorMessage = 'Razorpay initialization failed: ' . $e->getMessage();
+            }
+        }
+    }
+
+    public function verifyPayment($gateway, $paymentDetails)
+    {
+        $service = Service::find($this->selectedServiceId);
+        $amount = $service->price;
+        $transactionId = '';
+        $verified = false;
+
+        try {
+            if ($gateway === 'stripe') {
+                $paymentIntentId = $paymentDetails['paymentIntentId'] ?? '';
+                \Stripe\Stripe::setApiKey(config('services.stripe.secret'));
+                $intent = \Stripe\PaymentIntent::retrieve($paymentIntentId);
+                
+                if ($intent->status === 'succeeded') {
+                    $transactionId = $paymentIntentId;
+                    $verified = true;
+                } else {
+                    throw new \Exception('Stripe payment has not succeeded. Status: ' . $intent->status);
+                }
+            } elseif ($gateway === 'razorpay') {
+                $razorpayPaymentId = $paymentDetails['razorpay_payment_id'] ?? '';
+                $razorpayOrderId = $paymentDetails['razorpay_order_id'] ?? '';
+                $razorpaySignature = $paymentDetails['razorpay_signature'] ?? '';
+
+                $api = new \Razorpay\Api\Api(
+                    config('services.razorpay.key'),
+                    config('services.razorpay.secret')
+                );
+
+                $attributes = [
+                    'razorpay_order_id' => $razorpayOrderId,
+                    'razorpay_payment_id' => $razorpayPaymentId,
+                    'razorpay_signature' => $razorpaySignature
+                ];
+
+                $api->utility->verifyPaymentSignature($attributes);
+                $transactionId = $razorpayPaymentId;
+                $verified = true;
+            }
+
+            if ($verified) {
+                $bookingService = app(AppointmentService::class);
+                $bookingService->book([
+                    'branch_id' => $this->selectedBranchId,
+                    'customer_id' => $this->tempCustomerId,
+                    'staff_id' => $this->tempStaffId,
+                    'service_id' => $this->selectedServiceId,
+                    'starts_at' => $this->tempStartsAt,
+                    'customer_notes' => $this->customerNotes,
+                    'payment_status' => 'paid',
+                    'payment_gateway' => $gateway,
+                    'payment_transaction_id' => $transactionId,
+                    'payment_amount' => $amount,
+                ]);
+
+                $this->currentStep = 7;
+            } else {
+                throw new \Exception('Payment verification failed.');
+            }
+        } catch (\Exception $e) {
+            $this->errorMessage = 'Payment verification failed: ' . $e->getMessage();
         }
     }
 
